@@ -1,0 +1,40 @@
+name: Build llama.cpp Snapdragon Hexagon package
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/snapdragon-toolchain/arm64-android:v0.3
+      options: --platform linux/amd64
+
+    steps:
+      - name: Install git
+        run: |
+          apt-get update
+          apt-get install -y git tar gzip
+
+      - name: Clone llama.cpp
+        run: |
+          git clone https://github.com/ggml-org/llama.cpp /workspace/llama.cpp
+
+      - name: Build Snapdragon package
+        run: |
+          cd /workspace/llama.cpp
+          cp docs/backend/snapdragon/CMakeUserPresets.json .
+          cmake --preset arm64-android-snapdragon-release -B build-snapdragon
+          cmake --build build-snapdragon -j$(nproc)
+          cmake --install build-snapdragon --prefix pkg-snapdragon/llama.cpp
+
+      - name: Pack artefact
+        run: |
+          cd /workspace/llama.cpp/pkg-snapdragon
+          tar -czf /workspace/llama-snapdragon-hexagon.tar.gz llama.cpp
+
+      - name: Upload artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: llama-snapdragon-hexagon
+          path: /workspace/llama-snapdragon-hexagon.tar.gz
